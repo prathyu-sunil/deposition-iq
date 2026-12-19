@@ -183,58 +183,111 @@ export async function POST(request) {
       findings,
       summary,
     });
-  } catch (error) {
-    if (error.message === "API_KEY_MISSING") {
-      return errorResponse(
-        "Claude API key is not configured. Add it to .env.local.",
-        503,
-        "API_KEY_MISSING"
-      );
-    }
+  
+    } catch (error) {
+        const status = error?.status;
+        const message = error?.message || "";
 
-    if (error.status === 401) {
-      return errorResponse(
-        "Claude API authentication failed.",
+        // Log only non-sensitive diagnostic information.
+        console.error("Analysis failed:", {
+        name: error?.name,
+        status,
+        });
+
+        if (message === "API_KEY_MISSING") {
+        return errorResponse(
+            "Claude API key is not configured. Add it to .env.local.",
+            503,
+            "API_KEY_MISSING"
+        );
+        }
+
+        if (
+        status === 400 &&
+        /credit balance|insufficient credits/i.test(message)
+        ) {
+        return errorResponse(
+            "The Claude API account has insufficient credits. Please check your billing settings.",
+            503,
+            "INSUFFICIENT_CREDITS"
+        );
+        }
+
+        if (status === 401) {
+        return errorResponse(
+            "Claude API authentication failed. Check your API key.",
+            502,
+            "AUTHENTICATION_FAILED"
+        );
+        }
+
+        if (status === 403) {
+        return errorResponse(
+            "The API account does not have permission to perform this analysis.",
+            502,
+            "PERMISSION_DENIED"
+        );
+        }
+
+        if (status === 404) {
+        return errorResponse(
+            "The configured Claude model is unavailable. Check ANTHROPIC_MODEL in your environment settings.",
+            503,
+            "MODEL_UNAVAILABLE"
+        );
+        }
+
+        if (status === 429) {
+        return errorResponse(
+            "AI service rate limit reached. Please try again later.",
+            429,
+            "RATE_LIMIT"
+        );
+        }
+
+        if (status === 529) {
+        return errorResponse(
+            "The AI service is temporarily overloaded. Please try again later.",
+            503,
+            "SERVICE_OVERLOADED"
+        );
+        }
+
+        if (
+        [
+            "INVALID_AI_JSON",
+            "INVALID_AI_RESPONSE",
+            "EMPTY_AI_RESPONSE",
+            "AI_RESPONSE_TRUNCATED",
+        ].includes(message)
+        ) {
+        return errorResponse(
+            "The AI returned an incomplete or invalid response. Please try again.",
+            502,
+            "INVALID_AI_OUTPUT"
+        );
+        }
+
+        if (error?.name === "APIConnectionTimeoutError") {
+        return errorResponse(
+            "The AI analysis timed out. Please try again.",
+            504,
+            "TIMEOUT"
+        );
+        }
+
+        if (error?.name === "APIConnectionError") {
+        return errorResponse(
+            "Unable to connect to the AI service. Please check your connection and try again.",
+            503,
+            "CONNECTION_FAILED"
+        );
+        }
+
+        return errorResponse(
+        "Analysis could not be completed. Please try again.",
         502,
-        "AUTHENTICATION_FAILED"
-      );
+        "ANALYSIS_FAILED"
+        );
     }
-
-    if (error.status === 429) {
-      return errorResponse(
-        "AI service rate limit reached. Please try again later.",
-        429,
-        "RATE_LIMIT"
-      );
     }
-
-    if (
-      [
-        "INVALID_AI_JSON",
-        "INVALID_AI_RESPONSE",
-        "EMPTY_AI_RESPONSE",
-        "AI_RESPONSE_TRUNCATED",
-      ].includes(error.message)
-    ) {
-      return errorResponse(
-        "The AI returned an incomplete or invalid response. Please try again.",
-        502,
-        "INVALID_AI_OUTPUT"
-      );
-    }
-
-    if (error.name === "APIConnectionTimeoutError") {
-      return errorResponse(
-        "The AI analysis timed out. Please try again.",
-        504,
-        "TIMEOUT"
-      );
-    }
-
-    return errorResponse(
-      "Analysis could not be completed. Please try again.",
-      502,
-      "ANALYSIS_FAILED"
-    );
-  }
-}

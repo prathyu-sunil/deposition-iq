@@ -102,10 +102,10 @@ export async function analyzeWithClaude(
   const response = await client.messages.create({
     model:
       process.env.ANTHROPIC_MODEL ||
-      "claude-sonnet-4-20250514",
+      "claude-sonnet-5-5",
 
     max_tokens: 4096,
-    temperature: 0,
+    
 
     system: SYSTEM_PROMPT,
 
