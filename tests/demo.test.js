@@ -85,7 +85,7 @@ describe("Demo analysis pipeline", () => {
       (f) => f.topic === "Whereabouts on November 3rd"
     );
 
-    expect(finding.confidence.score).toBe(91);
+    expect(finding.confidence.score).toBe(76);
   });
 
   it("calculates the sleep-time confidence score", () => {
@@ -93,7 +93,7 @@ describe("Demo analysis pipeline", () => {
       (f) => f.topic === "Time of going to sleep"
     );
 
-    expect(finding.confidence.score).toBe(91);
+    expect(finding.confidence.score).toBe(76);
   });
 
   it("does not score dismissed or unresolved findings", () => {

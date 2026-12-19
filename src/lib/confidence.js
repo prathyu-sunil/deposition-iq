@@ -2,10 +2,11 @@
 import { detectUncertainty } from "./evidence.js";
 
 export function calculateConfidence(finding) {
-  // Only flagged contradictions receive a score.
+  // Only verified, flagged contradictions receive a score.
   if (
     finding.status !== "FLAGGED" ||
-    !finding.evidence?.verified
+    !finding.evidence?.verified ||
+    !["DIRECT", "INFERENTIAL"].includes(finding.type)
   ) {
     return {
       score: null,
@@ -19,22 +20,18 @@ export function calculateConfidence(finding) {
     ...detectUncertainty(finding.claim2),
   ];
 
-  const evidencePoints = 25;
+  const evidencePoints = 20;
 
   const contextPoints = finding.sameSubject
-    ? 20
+    ? 15
     : 0;
 
   const conflictPoints =
-    finding.type === "DIRECT"
-      ? 30
-      : finding.type === "INFERENTIAL"
-        ? 20
-        : 0;
+    finding.type === "DIRECT" ? 25 : 15;
 
   const certaintyPoints = Math.max(
     0,
-    15 - uncertaintyMarkers.length * 3
+    30 - uncertaintyMarkers.length * 8
   );
 
   const temporalPoints =
@@ -51,19 +48,22 @@ export function calculateConfidence(finding) {
     {
       label: "Evidence verification",
       points: evidencePoints,
-      maxPoints: 25,
-      reason: "Both quotes appear in the original transcripts.",
+      maxPoints: 20,
+      reason:
+        "Both quotes appear in the original transcripts.",
     },
     {
       label: "Context alignment",
       points: contextPoints,
-      maxPoints: 20,
-      reason: "Statements concern the same subject.",
+      maxPoints: 15,
+      reason: finding.sameSubject
+        ? "Statements concern the same subject."
+        : "Statements do not concern the same subject.",
     },
     {
       label: "Conflict strength",
       points: conflictPoints,
-      maxPoints: 30,
+      maxPoints: 25,
       reason:
         finding.type === "DIRECT"
           ? "Explicit conflict between statements."
@@ -72,17 +72,20 @@ export function calculateConfidence(finding) {
     {
       label: "Statement certainty",
       points: certaintyPoints,
-      maxPoints: 15,
+      maxPoints: 30,
       reason:
         uncertaintyMarkers.length === 0
           ? "No uncertainty markers detected."
-          : `Detected uncertainty: ${uncertaintyMarkers.join(", ")}.`,
+          : `Detected uncertainty: ${uncertaintyMarkers.join(", ")}. Eight points deducted per marker, up to 30 points.`,
     },
     {
       label: "Temporal alignment",
       points: temporalPoints,
       maxPoints: 10,
-      reason: "Statements refer to the same relevant period.",
+      reason:
+        finding.temporalAlignment === "SAME"
+          ? "Statements refer to the same relevant period."
+          : "The relevant time periods are not confirmed to match.",
     },
     {
       label: "Assumption penalty",
